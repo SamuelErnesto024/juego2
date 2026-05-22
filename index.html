@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Domino Duel Champion: Legends Edition</title>
+    <style>
+        :root {
+            --bg-main: #060913;
+            --bg-card: #111827;
+            --bg-surface: #1f2937;
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.35);
+            --player-a: #00f2fe;
+            --player-a-glow: rgba(0, 242, 254, 0.3);
+            --player-b: #ff007f;
+            --player-b-glow: rgba(255, 0, 127, 0.3);
+            --gold: #fbbf24;
+            --text-white: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Smartphone Shell Layout */
+        .phone-container {
+            width: 100vw;
+            height: 100vh;
+            max-width: 430px;
+            max-height: 932px;
+            background: linear-gradient(180deg, #0f172a 0%, #05070f 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        @media (min-width: 480px) {
+            .phone-container {
+                border-radius: 36px;
+                border: 8px solid #334155;
+                height: 92vh;
+                box-shadow: 0 25px 60px rgba(0,0,0,0.8);
+            }
+        }
+
+        #particle-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* --- HEADERS & ECONOMY --- */
+        .header-system {
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+        }
+        .brand h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.5px; background: linear-gradient(90deg, #a5b4fc, #f472b6); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .brand span { font-size: 0.7rem; color: var(--text-muted); font-weight: bold; }
+
+        .wallets {
+            display: flex;
+            gap: 8px;
+        }
+
+        .wallet-pill {
+            background: rgba(0,0,0,0.3);
+            padding: 6px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .wallet-pill.pa { color: var(--player-a); border-color: rgba(0, 242, 254, 0.2); }
+        .wallet-pill.pb { color: var(--player-b); border-color: rgba(255, 0, 127, 0.2); }
+
+        .btn-new-game {
+            background: rgba(220, 38, 38, 0.8);
+            border: 1px solid rgba(220, 38, 38, 0.5);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-new-game:hover {
+            background: rgba(220, 38, 38, 1);
+            box-shadow: 0 0 10px rgba(220, 38, 38, 0.5);
+        }
+
+        /* --- TABS SYSTEM --- */
+        .view-wrapper {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            position: relative;
+            z-index: 5;
+            scrollbar-width: none;
+            padding-bottom: 92px;
+        }
+        .view-wrapper::-webkit-scrollbar { display: none; }
+
+        .game-view { display: flex; flex-direction: column; justify-content: space-between; flex-grow: 1; padding: 15px 20px; }
+        .shop-view { display: none; padding: 20px; }
+
+        /* --- ARENA SUB-COMPONENTS --- */
+        .scoreboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .player-card {
+            background: rgba(17, 24, 39, 0.75);
+            border: 1px solid rgba(255,255,255,0.03);
+            border-radius: 16px;
+            padding: 12px;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+        .player-card.active-a { border-color: var(--player-a); box-shadow: 0 0 15px var(--player-a-glow); transform: scale(1.02); }
+        .player-card.active-b { border-color: var(--player-b); box-shadow: 0 0 15px var(--player-b-glow); transform: scale(1.02); }
+
+        .player-card h3 { font-size: 0.8rem; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 2px;}
+        .ptotal { font-size: 2rem; font-weight: 900; font-family: monospace; }
+        
+        /* Buff Indicators inside Scoreboard */
+        .active-buffs-dock {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+            margin-top: 6px;
+            min-height: 18px;
+        }
+        .buff-tag {
+            font-size: 0.6rem;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-weight: bold;
+            background: #374151;
+            color: #fff;
+        }
+        .buff-tag.luck { background: #047857; color: #a7f3d0; }
+        .buff-tag.double { background: #b45309; color: #fef3c7; }
+        .buff-tag.x2 { background: #6d28d9; color: #ede9fe; }
+
+        /* 3D DOMINO TABLE */
+        .table-center {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px 0;
+        }
+
+        .domino-box3d {
+            perspective: 1000px;
+            width: 130px;
+            height: 240px;
+            margin-bottom: 25px;
+        }
+
+        .domino-mesh {
+            width: 100%; height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateY(180deg);
+            transition: transform 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        .domino-side {
+            position: absolute;
+            width: 100%; height: 100%;
+            backface-visibility: hidden;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+        }
+
+        .domino-front-face {
+            background: #fdfdfd;
+            color: #0f172a;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            justify-content: space-between;
+            border: 3px solid #cbd5e1;
+        }
+
+        .domino-back-face {
+            background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 100%);
+            transform: rotateY(180deg);
+            border: 4px solid var(--primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .domino-back-face::after {
+            content: '🎲'; font-size: 2.5rem;
+            filter: drop-shadow(0 0 8px var(--primary));
+        }
+
+        .mesh-half {
+            height: 47%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 4px; padding: 4px;
+            align-items: center; justify-items: center;
+        }
+        .mesh-line { height: 4px; background: #64748b; border-radius: 2px; margin: 2px 0; }
+        .mesh-dot { width: 13px; height: 13px; background: #0f172a; border-radius: 50%; opacity: 0; transition: opacity 0.2s; }
+        .mesh-dot.live { opacity: 1; }
+
+        .feed-center { text-align: center; min-height: 60px; }
+        .feed-main { font-size: 1.2rem; font-weight: 800; text-transform: uppercase; margin-bottom: 2px; }
+        .feed-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* --- INVENTORY SLOTS DOCK --- */
+        .inventory-dock {
+            background: rgba(31, 41, 55, 0.4);
+            padding: 10px;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.02);
+        }
+        .inventory-title { font-size: 0.7rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; text-align: center;}
+        
+        .slots-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .slot-item {
+            background: var(--bg-card);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 10px;
+            padding: 6px 4px;
+            text-align: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .slot-item:active { transform: scale(0.92); }
+        .slot-item.empty { opacity: 0.4; cursor: not-allowed; }
+        .slot-icon { font-size: 1.2rem; display: block; margin-bottom: 2px; }
+        .slot-qty {
+            position: absolute; top: -4px; right: -4px;
+            background: var(--primary); color: white;
+            font-size: 0.6rem; font-weight: 900;
+            padding: 2px 6px; border-radius: 8px;
+        }
+
+        /* --- SHOP VIEW --- */
+        .shop-view h2 { font-size: 1.4rem; font-weight: 800; margin-bottom: 4px; color: var(--gold); }
+        .shop-view p { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 16px; }
+
+        .buyer-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px; margin-bottom: 20px;
+            background: rgba(0,0,0,0.2); padding: 4px; border-radius: 10px;
+        }
+        .buyer-btn {
+            background: transparent; border: none; padding: 8px; font-size: 0.75rem;
+            font-weight: bold; color: var(--text-muted); border-radius: 8px; cursor: pointer;
+        }
+        .buyer-btn.active-a { background: var(--player-a); color: #000; }
+        .buyer-btn.active-b { background: var(--player-b); color: #000; }
+
+        .shop-grid { display: flex; flex-direction: column; gap: 12px; }
+        
+        .shop-card {
+            background: var(--bg-card);
+            border: 1px solid rgba(255,255,255,0.04);
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-details { display: flex; gap: 12px; align-items: center; }
+        .card-art { font-size: 2rem; background: var(--bg-surface); width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+        .card-info h4 { font-size: 0.9rem; font-weight: bold; margin-bottom: 2px; }
+        .card-info p { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0; }
+        
+        .buy-btn {
+            background: #2563eb; color: white; border: none; padding: 8px 12px;
+            border-radius: 10px; font-size: 0.75rem; font-weight: bold; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 70px;
+        }
+        .buy-btn span { color: var(--gold); font-size: 0.65rem; }
+
+        /* --- SYSTEM NAV BOTTOM BAR --- */
+        .nav-bar {
+            background: #111827;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            padding: 8px 0;
+            z-index: 10;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; color: var(--text-muted); cursor: pointer; gap: 2px;
+        }
+        .nav-item.active { color: var(--primary); }
+        .nav-item span { font-size: 0.7rem; font-weight: bold; }
+
+        .action-footer {
+            padding: 18px 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: linear-gradient(180deg, rgba(15,23,42,0), rgba(15,23,42,0.95));
+            position: relative;
+            z-index: 3;
+        }
+
+        .btn-core {
+            width: 100%; background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            border: none; padding: 16px; border-radius: 20px; color: white;
+            font-size: 1.1rem; font-weight: 800; cursor: pointer;
+            box-shadow: 0 8px 20px var(--primary-glow);
+        }
+        .btn-core:disabled { background: #374151; box-shadow: none; color: var(--text-muted); cursor: not-allowed;}
+
+        .shake { animation: app-shake 0.3s ease-in-out; }
+        @keyframes app-shake {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(0.98) translateX(-4px); }
+            75% { transform: scale(1.01) translateX(4px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-container" id="app-shell">
+        <canvas id="particle-canvas"></canvas>
+
+        <!-- TOP NAVIGATION SYSTEM (ECONOMY) -->
+        <div class="header-system">
+            <div class="brand">
+                <h1>DOMINO DUEL</h1>
+                <span>TEMPORADA 1 Legends</span>
+            </div>
+            <div class="wallets">
+                <div class="wallet-pill pa">🪙 <span id="cash-a">500</span></div>
+                <div class="wallet-pill pb">🪙 <span id="cash-b">500</span></div>
+                <button class="btn-new-game" id="btn-new-game-reset">⟲ Nueva Partida</button>
+            </div>
+        </div>
+
+        <!-- MAIN DYNAMIC CONTENT CONTAINER -->
+        <div class="view-wrapper">
+            
+            <!-- ARENA TAB -->
+            <div class="game-view" id="tab-arena-view">
+                <div class="scoreboard-grid">
+                    <div class="player-card" id="card-p1">
+                        <h3>JUGADOR A</h3>
+                        <div class="ptotal" id="score-a" style="color: var(--player-a)">0</div>
+                        <div class="active-buffs-dock" id="buffs-a"></div>
+                    </div>
+                    <div class="player-card" id="card-p2">
+                        <h3>JUGADOR B</h3>
+                        <div class="ptotal" id="score-b" style="color: var(--player-b)">0</div>
+                        <div class="active-buffs-dock" id="buffs-b"></div>
+                    </div>
+                </div>
+
+                <div class="table-center">
+                    <div class="domino-box3d">
+                        <div class="domino-mesh" id="domino-3d">
+                            <!-- FRONT -->
+                            <div class="domino-side domino-front-face">
+                                <div class="mesh-half" id="h-top">
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                </div>
+                                <div class="mesh-line"></div>
+                                <div class="mesh-half" id="h-bottom">
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                    <div class="mesh-dot"></div><div class="mesh-dot"></div><div class="mesh-dot"></div>
+                                </div>
+                            </div>
+                            <!-- BACK -->
+                            <div class="domino-side domino-back-face"></div>
+                        </div>
+                    </div>
+
+                    <div class="feed-center">
+                        <div class="feed-main" id="feed-title">¡RONDA DE PREPARACIÓN!</div>
+                        <div class="feed-sub" id="feed-desc">Usa tus cartas de poder abajo o roba de la bolsa.</div>
+                    </div>
+                </div>
+
+                <!-- TURN CONTROLS DOCK -->
+                <div class="action-footer">
+                    <button class="btn-core" id="trigger-draw-btn">INICIAR PELEA</button>
+                    <div class="inventory-dock">
+                        <div class="inventory-title" id="inv-owner-title">Inventario Activo</div>
+                        <div class="slots-row" id="inventory-slots">
+                            <!-- Inyectado dinámicamente -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SHOP TAB -->
+            <div class="shop-view" id="tab-shop-view">
+                <h2>TIENDA DE PODERES</h2>
+                <p>Compra modificadores tácticos para sabotear la API de azar.</p>
+                
+                <div class="buyer-selector">
+                    <button class="buyer-btn active-a" id="buyer-a-toggle">COMPRA JUGADOR A</button>
+                    <button class="buyer-btn" id="buyer-b-toggle">COMPRA JUGADOR B</button>
+                </div>
+
+                <div class="shop-grid" id="shop-items-container">
+                    <!-- Inyectado dinámicamente mediante JS -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- NAVIGATION CONTROLLER BOTTOM BAR -->
+        <div class="nav-bar">
+            <div class="nav-item active" id="nav-arena">
+                <div style="font-size: 1.2rem;">⚔️</div>
+                <span>Arena</span>
+            </div>
+            <div class="nav-item" id="nav-shop">
+                <div style="font-size: 1.2rem;">🛒</div>
+                <span>Tienda</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * AUDIO ARCHITECTURE
+         */
+        class SoundController {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            playTone(freq, type, duration, ramp = true) {
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                if(ramp) gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + duration);
+            }
+            click() { this.playTone(550, 'sine', 0.06); }
+            flip() { this.playTone(280, 'triangle', 0.25); }
+            buy() {
+                this.playTone(523.25, 'sine', 0.1, false);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.2), 80);
+            }
+            fail() { this.playTone(180, 'sawtooth', 0.3); }
+            win() {
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25, 880].forEach((f, i) => {
+                    let o = this.ctx.createOscillator(); let g = this.ctx.createGain();
+                    o.frequency.setValueAtTime(f, now + i*0.05);
+                    g.gain.setValueAtTime(0.08, now + i*0.05);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.start(now + i*0.05); o.stop(now + 0.4);
+                });
+            }
+        }
+
+        /**
+         * HIGH-PERFORMANCE PARTICLE SYSTEM
+         */
+        class ParticleSystem {
+            constructor() {
+                this.canvas = document.getElementById('particle-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.pool = [];
+                this.syncSize();
+                window.addEventListener('resize', () => this.syncSize());
+                this.loop();
+            }
+            syncSize() {
+                this.canvas.width = this.canvas.offsetWidth;
+                this.canvas.height = this.canvas.offsetHeight;
+            }
+            explode(x, y, color, count = 30) {
+                for (let i = 0; i < count; i++) {
+                    this.pool.push({
+                        x, y,
+                        vX: (Math.random() - 0.5) * 7,
+                        vY: (Math.random() - 0.5) * 7 - 2,
+                        a: 1, size: Math.random() * 3.5 + 1.5,
+                        color, decay: Math.random() * 0.02 + 0.01
+                    });
+                }
+            }
+            loop() {
+                requestAnimationFrame(() => this.loop());
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                for (let i = this.pool.length - 1; i >= 0; i--) {
+                    let p = this.pool[i]; p.x += p.vX; p.y += p.vY; p.vY += 0.08; p.a -= p.decay;
+                    if (p.a <= 0) { this.pool.splice(i, 1); continue; }
+                    this.ctx.save(); this.ctx.globalAlpha = p.a; this.ctx.fillStyle = p.color;
+                    this.ctx.beginPath(); this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    this.ctx.fill(); this.ctx.restore();
+                }
+            }
+        }
+
+        /**
+         * CRYPTOGRAPHIC MODIFIABLE APIS ENGINE
+         */
+        class SmartDominoAPI {
+            static async requestTile(activeModifiers) {
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        const buffer = new Uint8Array(4);
+                        window.crypto.getRandomValues(buffer);
+
+                        let sideA = buffer[0] % 7;
+                        let sideB = buffer[1] % 7;
+
+                        // SECCIÓN AVANZADA: Inyección e Intervención algorítmica de la API de Azar basado en Buffs de Tienda
+                        if (activeModifiers.doubleCharm) {
+                            // Fuerza que ambos lados coincidan inyectando el valor del buffer
+                            sideB = sideA;
+                        } else if (activeModifiers.luckBiasA && (sideA + sideB) % 2 !== 0) {
+                            // Modificador de suerte Jugador A: Si sale impar, fuerza un re-roll criptográfico interno para beneficiar par
+                            sideB = (buffer[2] % 7);
+                        } else if (activeModifiers.luckBiasB && (sideA + sideB) % 2 === 0) {
+                            // Modificador de suerte Jugador B: Si sale par, fuerza un re-roll de protección impar
+                            sideB = (buffer[3] % 7);
+                        }
+
+                        const sum = sideA + sideB;
+                        resolve({
+                            sideA, sideB, sum,
+                            isEven: sum % 2 === 0,
+                            isDouble: sideA === sideB
+                        });
+                    }, 800);
+                });
+            }
+        }
+
+        /**
+         * APPLICATION CORE CONTROLLER
+         */
+        class GameManager {
+            constructor() {
+                this.sound = new SoundController();
+                this.fx = new ParticleSystem();
+
+                // State Engine
+                this.scores = { a: 0, b: 0 };
+                this.cash = { a: 400, b: 400 };
+                this.inventories = {
+                    a: { luck: 1, double: 0, x2: 1 },
+                    b: { luck: 1, double: 1, x2: 0 }
+                };
+                this.activeBuffs = {
+                    a: { luck: false, double: false, x2: false },
+                    b: { luck: false, double: false, x2: false }
+                };
+
+                this.currentBuyer = 'a'; 
+                this.isEngineRunning = false;
+
+                this.catalog = [
+                    { id: 'luck', title: 'Trébol de Suerte', desc: 'Fuerza re-roll si tu rival va a ganar.', cost: 150, icon: '🍀' },
+                    { id: 'double', title: 'Foco de Dobles', desc: 'Modifica la API para forzar Ficha Doble.', cost: 250, icon: '🔥' },
+                    { id: 'x2', title: 'Tarjeta Oro x2', desc: 'Duplica las ganancias de oro de la ronda.', cost: 100, icon: '🪙' }
+                ];
+
+                this.dotMatrices = {
+                    0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8],
+                    4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
+                };
+
+                this.loadProgress();
+                this.cacheDOM();
+                this.bindEvents();
+                this.renderAll();
+            }
+
+            cacheDOM() {
+                this.dom = {
+                    shell: document.getElementById('app-shell'),
+                    cashA: document.getElementById('cash-a'),
+                    cashB: document.getElementById('cash-b'),
+                    scoreA: document.getElementById('score-a'),
+                    scoreB: document.getElementById('score-b'),
+                    cardA: document.getElementById('card-p1'),
+                    cardB: document.getElementById('card-p2'),
+                    buffsA: document.getElementById('buffs-a'),
+                    buffsB: document.getElementById('buffs-b'),
+                    mesh: document.getElementById('domino-3d'),
+                    dotsTop: document.getElementById('h-top').getElementsByClassName('mesh-dot'),
+                    dotsBottom: document.getElementById('h-bottom').getElementsByClassName('mesh-dot'),
+                    title: document.getElementById('feed-title'),
+                    desc: document.getElementById('feed-desc'),
+                    btnDraw: document.getElementById('trigger-draw-btn'),
+                    btnNewGame: document.getElementById('btn-new-game-reset'),
+                    slots: document.getElementById('inventory-slots'),
+                    shopGrid: document.getElementById('shop-items-container'),
+                    btnBuyerA: document.getElementById('buyer-a-toggle'),
+                    btnBuyerB: document.getElementById('buyer-b-toggle'),
+                    tabArena: document.getElementById('tab-arena-view'),
+                    tabShop: document.getElementById('tab-shop-view'),
+                    navArena: document.getElementById('nav-arena'),
+                    navShop: document.getElementById('nav-shop')
+                };
+            }
+
+            bindEvents() {
+                this.dom.navArena.addEventListener('click', () => this.switchTab('arena'));
+                this.dom.navShop.addEventListener('click', () => this.switchTab('shop'));
+                this.dom.btnBuyerA.addEventListener('click', () => this.setBuyer('a'));
+                this.dom.btnBuyerB.addEventListener('click', () => this.setBuyer('b'));
+                this.dom.btnDraw.addEventListener('click', () => this.executeRoundProcessing());
+                this.dom.btnNewGame.addEventListener('click', () => this.resetGame());
+            }
+
+            switchTab(target) {
+                this.sound.click();
+                if (target === 'arena') {
+                    this.dom.tabArena.style.display = 'flex';
+                    this.dom.tabShop.style.display = 'none';
+                    this.dom.navArena.classList.add('active');
+                    this.dom.navShop.classList.remove('active');
+                } else {
+                    this.dom.tabArena.style.display = 'none';
+                    this.dom.tabShop.style.display = 'block';
+                    this.dom.navArena.classList.remove('active');
+                    this.dom.navShop.classList.add('active');
+                }
+                this.renderAll();
+            }
+
+            resetGame() {
+                if (confirm('¿Estás seguro de que quieres iniciar una NUEVA PARTIDA?\n\nSe borrarán todos los datos guardados.')) {
+                    this.sound.click();
+                    localStorage.removeItem('domino_duel_savegame');
+                    this.scores = { a: 0, b: 0 };
+                    this.cash = { a: 400, b: 400 };
+                    this.inventories = {
+                        a: { luck: 1, double: 0, x2: 1 },
+                        b: { luck: 1, double: 1, x2: 0 }
+                    };
+                    this.activeBuffs = {
+                        a: { luck: false, double: false, x2: false },
+                        b: { luck: false, double: false, x2: false }
+                    };
+                    this.currentBuyer = 'a';
+                    this.dom.shell.classList.add('shake');
+                    setTimeout(() => {
+                        this.dom.shell.classList.remove('shake');
+                        this.renderAll();
+                    }, 300);
+                }
+            }
+
+            setBuyer(player) {
+                this.sound.click();
+                this.currentBuyer = player;
+                if(player === 'a') {
+                    this.dom.btnBuyerA.classList.add('active-a');
+                    this.dom.btnBuyerB.classList.remove('active-b');
+                } else {
+                    this.dom.btnBuyerA.classList.remove('active-a');
+                    this.dom.btnBuyerB.classList.add('active-b');
+                }
+                this.renderShop();
+            }
+
+            async executeRoundProcessing() {
+                if (this.isEngineRunning) return;
+                this.isEngineRunning = true;
+                this.dom.btnDraw.disabled = true;
+
+                this.dom.cardA.className = "player-card";
+                this.dom.cardB.className = "player-card";
+                this.dom.title.textContent = "EXTRAYENDO FICHA...";
+                this.dom.desc.textContent = "La API de azar procesa las modificaciones activas...";
+
+                // Animación 3D de barajado continuo de la malla
+                this.dom.mesh.style.transition = "transform 0.15s linear";
+                let angleLoop = 180;
+                let shaker = setInterval(() => {
+                    angleLoop += 180;
+                    this.dom.mesh.style.transform = `rotateY(${angleLoop}deg) rotateX(${(Math.random()-0.5)*40}deg)`;
+                }, 120);
+
+                // Configurar payload de intervención para inyectar en la API
+                const modifiersPayload = {
+                    doubleCharm: (this.activeBuffs.a.double || this.activeBuffs.b.double),
+                    luckBiasA: this.activeBuffs.a.luck,
+                    luckBiasB: this.activeBuffs.b.luck
+                };
+
+                try {
+                    const tileResult = await SmartDominoAPI.requestTile(modifiersPayload);
+                    clearInterval(shaker);
+                    
+                    // Renderizar puntos físicos en la cara oculta antes del giro final
+                    this.projectHalfDots(this.dom.dotsTop, tileResult.sideA);
+                    this.projectHalfDots(this.dom.dotsBottom, tileResult.sideB);
+
+                    // Detener rotación en la cara frontal limpia 3D
+                    this.sound.flip();
+                    this.dom.mesh.style.transition = "transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+                    this.dom.mesh.style.transform = `rotateY(0deg) rotateX(0deg) scale(1.06)`;
+
+                    setTimeout(() => this.adjudicateRules(tileResult), 450);
+
+                } catch (err) {
+                    clearInterval(shaker);
+                    this.isEngineRunning = false;
+                    this.dom.btnDraw.disabled = false;
+                }
+            }
+
+            projectHalfDots(domElements, count) {
+                for(let node of domElements) node.classList.remove('live');
+                this.dotMatrices[count].forEach(index => domElements[index].classList.add('live'));
+            }
+
+            adjudicateRules(tile) {
+                let roundWinner = tile.isEven ? 'a' : 'b';
+                let goldRewardBase = tile.isDouble ? 150 : 60;
+                
+                // Procesar multiplicador x2 de oro comprado en tienda
+                let goldMultiplierA = this.activeBuffs.a.x2 ? 2 : 1;
+                let goldMultiplierB = this.activeBuffs.b.x2 ? 2 : 1;
+
+                if (roundWinner === 'a') {
+                    this.scores.a += tile.isDouble ? 2 : 1;
+                    this.dom.cardA.classList.add('active-a');
+                    
+                    let goldEarned = goldRewardBase * goldMultiplierA;
+                    this.cash.a += goldEarned;
+
+                    this.dom.title.textContent = tile.isDouble ? "¡DOBLE CRÍTICO PAR!" : "¡PUNTO PARA JUGADOR A!";
+                    this.dom.desc.innerHTML = `Ficha <b>[${tile.sideA}|${tile.sideB}]</b> suma Par (${tile.sum}). Recibe 🪙${goldEarned}`;
+                } else {
+                    this.scores.b += tile.isDouble ? 2 : 1;
+                    this.dom.cardB.classList.add('active-b');
+
+                    let goldEarned = goldRewardBase * goldMultiplierB;
+                    this.cash.b += goldEarned;
+
+                    this.dom.title.textContent = tile.isDouble ? "¡DOBLE CRÍTICO IMPAR!" : "¡PUNTO PARA JUGADOR B!";
+                    this.dom.desc.innerHTML = `Ficha <b>[${tile.sideA}|${tile.sideB}]</b> suma Impar (${tile.sum}). Recibe 🪙${goldEarned}`;
+                }
+
+                // Desatar explosión gráfica
+                const bounds = this.dom.mesh.getBoundingClientRect();
+                const blastColor = roundWinner === 'a' ? 'var(--player-a)' : 'var(--player-b)';
+                this.fx.explode(bounds.left + bounds.width/2, bounds.top + bounds.height/2, blastColor, tile.isDouble ? 55 : 25);
+                this.sound.win();
+
+                if(tile.isDouble) {
+                    this.dom.shell.classList.add('shake');
+                    setTimeout(() => this.dom.shell.classList.remove('shake'), 350);
+                }
+
+                // Consumir y limpiar modificadores usados en la ronda
+                this.clearActiveBuffs();
+                this.saveProgress();
+
+                // Programar enfriamiento de mesa para ronda subsiguiente
+                setTimeout(() => {
+                    this.dom.mesh.style.transform = 'rotateY(180deg) scale(1)';
+                    this.isEngineRunning = false;
+                    this.dom.btnDraw.disabled = false;
+                    this.renderAll();
+                }, 2200);
+            }
+
+            clearActiveBuffs() {
+                this.activeBuffs.a = { luck: false, double: false, x2: false };
+                this.activeBuffs.b = { luck: false, double: false, x2: false };
+            }
+
+            triggerBuffActivation(buffId, player) {
+                if(this.isEngineRunning) return;
+                if(this.inventories[player][buffId] <= 0) {
+                    this.sound.fail();
+                    return;
+                }
+                this.sound.click();
+                this.inventories[player][buffId]--;
+                this.activeBuffs[player][buffId] = true;
+                this.renderAll();
+            }
+
+            buyItem(catalogItem, player) {
+                if (this.cash[player] < catalogItem.cost) {
+                    this.sound.fail();
+                    this.dom.shell.classList.add('shake');
+                    setTimeout(() => this.dom.shell.classList.remove('shake'), 300);
+                    return;
+                }
+                this.sound.buy();
+                this.cash[player] -= catalogItem.cost;
+                this.inventories[player][catalogItem.id] = (this.inventories[player][catalogItem.id] || 0) + 1;
+                this.saveProgress();
+                this.renderAll();
+            }
+
+            /* --- RENDER ENGINE SUBSYSTEMS --- */
+            renderAll() {
+                this.dom.cashA.textContent = this.cash.a.toLocaleString();
+                this.dom.cashB.textContent = this.cash.b.toLocaleString();
+                this.dom.scoreA.textContent = this.scores.a;
+                this.dom.scoreB.textContent = this.scores.b;
+
+                this.renderBuffIndicators();
+                this.renderInventoryDock();
+                this.renderShop();
+            }
+
+            renderBuffIndicators() {
+                this.dom.buffsA.innerHTML = '';
+                this.dom.buffsB.innerHTML = '';
+                
+                Object.keys(this.activeBuffs.a).forEach(k => {
+                    if(this.activeBuffs.a[k]) this.dom.buffsA.innerHTML += `<span class="buff-tag ${k}">${k.toUpperCase()}</span>`;
+                });
+                Object.keys(this.activeBuffs.b).forEach(k => {
+                    if(this.activeBuffs.b[k]) this.dom.buffsB.innerHTML += `<span class="buff-tag ${k}">${k.toUpperCase()}</span>`;
+                });
+            }
+
+            renderInventoryDock() {
+                this.dom.slots.innerHTML = '';
+                // Renderizar los 3 ítems del catálogo para activarlos de forma ágil
+                this.catalog.forEach(item => {
+                    let qtyA = this.inventories.a[item.id] || 0;
+                    let qtyB = this.inventories.b[item.id] || 0;
+
+                    // Slot de activación Jugador A
+                    let slotA = document.createElement('div');
+                    slotA.className = `slot-item ${qtyA === 0 ? 'empty' : ''}`;
+                    slotA.style.borderColor = 'var(--player-a-glow)';
+                    slotA.innerHTML = `<span class="slot-icon">${item.icon}</span><small style="font-size:0.55rem; color:var(--player-a)">JUG. A</small>${qtyA > 0 ? `<span class="slot-qty">${qtyA}</span>` : ''}`;
+                    if(qtyA > 0) slotA.addEventListener('click', () => this.triggerBuffActivation(item.id, 'a'));
+                    this.dom.slots.appendChild(slotA);
+
+                    // Slot de activación Jugador B
+                    let slotB = document.createElement('div');
+                    slotB.className = `slot-item ${qtyB === 0 ? 'empty' : ''}`;
+                    slotB.style.borderColor = 'var(--player-b-glow)';
+                    slotB.innerHTML = `<span class="slot-icon">${item.icon}</span><small style="font-size:0.55rem; color:var(--player-b)">JUG. B</small>${qtyB > 0 ? `<span class="slot-qty">${qtyB}</span>` : ''}`;
+                    if(qtyB > 0) slotB.addEventListener('click', () => this.triggerBuffActivation(item.id, 'b'));
+                    this.dom.slots.appendChild(slotB);
+                });
+            }
+
+            renderShop() {
+                this.dom.shopGrid.innerHTML = '';
+                this.catalog.forEach(prod => {
+                    const card = document.createElement('div');
+                    card.className = 'shop-card';
+                    card.innerHTML = `
+                        <div class="card-details">
+                            <div class="card-art">${prod.icon}</div>
+                            <div class="card-info">
+                                <h4>${prod.title}</h4>
+                                <p>${prod.desc}</p>
+                            </div>
+                        </div>
+                        <button class="buy-btn" id="buy-node-${prod.id}">
+                            COMPRAR
+                            <span>🪙${prod.cost}</span>
+                        </button>
+                    `;
+                    this.dom.shopGrid.appendChild(card);
+                    
+                    document.getElementById(`buy-node-${prod.id}`).addEventListener('click', () => {
+                        this.buyItem(prod, this.currentBuyer);
+                    });
+                });
+            }
+
+            /* --- PERSISTENCE LAYER --- */
+            saveProgress() {
+                const dataPack = { scores: this.scores, cash: this.cash, inventories: this.inventories };
+                localStorage.setItem('domino_duel_savegame', JSON.stringify(dataPack));
+            }
+
+            loadProgress() {
+                const local = localStorage.getItem('domino_duel_savegame');
+                if (local) {
+                    try {
+                        const parsed = JSON.parse(local);
+                        if(parsed.scores) this.scores = parsed.scores;
+                        if(parsed.cash) this.cash = parsed.cash;
+                        if(parsed.inventories) this.inventories = parsed.inventories;
+                    } catch(e) { console.error("Fallo lectura datos guardados.", e); }
+                }
+            }
+        }
+
+        // Inicializar arquitectura de producción al listado de DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            new GameManager();
+        });
+    </script>
+</body>
+</html>
